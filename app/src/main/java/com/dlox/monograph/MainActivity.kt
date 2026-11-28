@@ -8,14 +8,11 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.*
@@ -23,17 +20,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,31 +40,19 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-// --- COLORS ---
-val PaperLight = Color(0xFFFDFCF8)
-val BgLight = Color(0xFFF4F1EA)
-val TextLight = Color(0xFF2C2C2C)
-val Accent = Color(0xFF8B4513)
-
-val PaperDark = Color(0xFF222222)
-val BgDark = Color(0xFF1A1A1A)
-val TextDark = Color(0xFFFFCC00)
-val KeyDark = Color(0xFF333333)
-val KeyShadowDark = Color(0xFF111111)
+// --- PLATEN INSPIRED COLORS ---
+val WallDark = Color(0xFF3A3A3A) // Textured dark wall
+val LampGlow = Color(0xFFFFD685) // Warm yellow light
+val TextColor = Color(0xFFE0E0E0) // Off-white/grey text
+val ToolbarBg = Color(0xFF2A2A2A)
+val AccentGreen = Color(0xFF8FBC8F) // Platen uses a faint green for icons
 
 @Composable
 fun MonographApp() {
-    var isNightMode by remember { mutableStateOf(false) }
     var text by remember { mutableStateOf("") }
-    var showBox by remember { mutableStateOf(false) }
-    var savedNotes by remember { mutableStateOf(listOf<String>()) }
-
-    val bgColor = if (isNightMode) BgDark else BgLight
-    val paperColor = if (isNightMode) PaperDark else PaperLight
-    val textColor = if (isNightMode) TextDark else TextLight
-
+    val maxChars = 3000
+    
     val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
 
     fun triggerHaptic(isReturn: Boolean = false) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -87,148 +71,179 @@ fun MonographApp() {
                     vibrator.vibrate(VibrationEffect.createOneShot(15, 80))
                 }
             }
-        } else {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(bgColor)
+            .background(WallDark)
     ) {
+        // 1. The Spotlight Effect (Radial Gradient from bottom left)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(LampGlow.copy(alpha = 0.15f), Color.Transparent),
+                        center = androidx.compose.ui.geometry.Offset(150f, 1800f), // Positioned bottom left
+                        radius = 1200f
+                    )
+                )
+        )
+
         Column(modifier = Modifier.fillMaxSize()) {
-            // Toolbar
+            
+            // 2. Top Bar (Box, Monograph, Studio/Counter)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(top = 40.dp, start = 24.dp, end = 24.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Button(
-                    onClick = { showBox = true },
-                    colors = ButtonDefaults.buttonColors(containerColor = paperColor),
-                    shape = RoundedCornerShape(20.dp),
-                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)
+                // Box Button
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .border(1.dp, AccentGreen.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("📦 The Box", color = textColor, fontFamily = FontFamily.Monospace)
+                    Text("📦 Box", color = AccentGreen, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
                 }
-                Text("MONOGRAPH", color = textColor, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, fontFamily = FontFamily.Monospace)
-                Button(
-                    onClick = { isNightMode = !isNightMode },
-                    colors = ButtonDefaults.buttonColors(containerColor = paperColor),
-                    shape = RoundedCornerShape(20.dp),
-                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)
-                ) {
-                    Text(if (isNightMode) "☀️ Day" else "💡 Light", color = textColor, fontFamily = FontFamily.Monospace)
+
+                // Studio / Character Count
+                Column(horizontalAlignment = Alignment.End) {
+                     Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .border(1.dp, AccentGreen.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("◎ Studio", color = AccentGreen, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "${text.length} / $maxChars",
+                        color = TextColor.copy(alpha = 0.5f),
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
                 }
             }
 
-            // Paper Area
+            // 3. The Writing Area (Centered text, subtle)
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 16.dp)
-                    .shadow(10.dp, RoundedCornerShape(8.dp))
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(paperColor)
+                    .fillMaxWidth()
+                    .padding(horizontal = 32.dp, vertical = 48.dp),
+                contentAlignment = Alignment.Center // Text is centered like Platen
             ) {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(24.dp)
-                ) {
-                    item {
-                        BasicTextField(
-                            value = text,
-                            onValueChange = { text = it },
-                            textStyle = TextStyle(
-                                color = textColor,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 20.sp,
-                                lineHeight = 32.sp
-                            ),
-                            cursorBrush = SolidColor(Accent),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
+                BasicTextField(
+                    value = text,
+                    onValueChange = { if (it.length <= maxChars) text = it },
+                    textStyle = TextStyle(
+                        color = TextColor,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 14.sp, // Smaller text as seen in Platen
+                        lineHeight = 24.sp,
+                        textAlign = TextAlign.Center
+                    ),
+                    cursorBrush = SolidColor(LampGlow),
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
-            
-            // Spacer for Keyboard
-            Spacer(modifier = Modifier.height(250.dp))
-        }
 
-        // Custom Keyboard
-        AnimatedVisibility(
-            visible = true,
-            enter = slideInVertically(initialOffsetY = { it }),
-            exit = slideOutVertically(targetOffsetY = { it }),
-            modifier = Modifier.align(Alignment.BottomCenter)
-        ) {
-            CustomKeyboard(
-                isNightMode = isNightMode,
-                onKeyPress = { char ->
-                    triggerHaptic()
-                    if (char == "\n") {
-                        triggerHaptic(true)
-                        text += "\n"
-                    } else if (char == "DEL") {
-                        if (text.isNotEmpty()) text = text.dropLast(1)
-                    } else {
-                        text += char
+            // 4. The Physical Lamp Graphic (Simplified for Compose)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 40.dp, bottom = 20.dp),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                // Lamp Base
+                Box(
+                    modifier = Modifier
+                        .width(60.dp)
+                        .height(20.dp)
+                        .background(Color(0xFF222222), RoundedCornerShape(10.dp))
+                ) {
+                    // Little green and orange lights on the lamp base
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                         Box(modifier = Modifier.size(4.dp).background(AccentGreen, CircleShape))
+                         Box(modifier = Modifier.size(4.dp).background(Color(0xFFFF8C00), CircleShape))
                     }
                 }
-            )
+                // Lamp Arm
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .height(30.dp)
+                        .background(Color(0xFF222222))
+                )
+                // Lamp Shade
+                Box(
+                    modifier = Modifier
+                        .width(30.dp)
+                        .height(10.dp)
+                        .background(Color(0xFF222222), RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp))
+                )
+            }
         }
 
-        // The Box Modal
-        if (showBox) {
-            AlertDialog(
-                onDismissRequest = { showBox = false },
-                title = { Text("The Box", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold) },
-                text = {
-                    if (savedNotes.isEmpty()) {
-                        Text("Your box is empty.", fontFamily = FontFamily.Monospace)
-                    } else {
-                        LazyColumn {
-                            items(savedNotes) { note ->
-                                Text(
-                                    note.take(50) + "...", 
-                                    modifier = Modifier.padding(vertical = 8.dp).clickable { text = note; showBox = false },
-                                    fontFamily = FontFamily.Monospace
-                                )
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = { 
-                        if(text.isNotBlank()) savedNotes = savedNotes + text
-                        text = ""
-                        showBox = false 
-                    }) {
-                        Text("Save Current", fontFamily = FontFamily.Monospace)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showBox = false }) {
-                        Text("Close", fontFamily = FontFamily.Monospace)
-                    }
-                },
-                containerColor = paperColor,
-                titleContentColor = textColor,
-                textContentColor = textColor
-            )
+        // 5. The Floating Bottom Toolbar
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 40.dp)
+                .clip(RoundedCornerShape(30.dp))
+                .border(1.dp, AccentGreen.copy(alpha = 0.3f), RoundedCornerShape(30.dp))
+                .background(Color(0xFF2A2A2A).copy(alpha = 0.8f))
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Minimalist Icons (Using text emojis for now, can be replaced with SVGs later)
+            Text(">", color = AccentGreen, fontSize = 16.sp, fontFamily = FontFamily.Monospace)
+            Text("📠", color = AccentGreen, fontSize = 16.sp)
+            Text("❄", color = AccentGreen, fontSize = 16.sp)
+            Text("📄", color = AccentGreen, fontSize = 16.sp)
+            Text("🔍", color = AccentGreen, fontSize = 16.sp)
+            Text("💡", color = AccentGreen, fontSize = 16.sp)
+            Text("🎚", color = AccentGreen, fontSize = 16.sp)
+            Text("🔔", color = AccentGreen, fontSize = 16.sp)
         }
+
+        // Keyboard overlay at the bottom
+        CustomKeyboard(
+            onKeyPress = { char ->
+                triggerHaptic()
+                if (char == "\n") {
+                    triggerHaptic(true)
+                    if (text.length < maxChars) text += "\n"
+                } else if (char == "DEL") {
+                    if (text.isNotEmpty()) text = text.dropLast(1)
+                } else {
+                    if (text.length < maxChars) text += char
+                }
+            },
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
     }
 }
 
 @Composable
-fun CustomKeyboard(isNightMode: Boolean, onKeyPress: (String) -> Unit) {
-    val keyBg = if (isNightMode) KeyDark else Color(0xFFF0EDE6)
-    val textColor = if (isNightMode) TextDark else TextLight
+fun CustomKeyboard(onKeyPress: (String) -> Unit, modifier: Modifier = Modifier) {
+    // A darker, more mechanical keyboard to match the Platen vibe
+    val keyBg = Color(0xFF1E1E1E)
+    val textColor = Color(0xFFAAAAAA)
 
     val rows = listOf(
         listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
@@ -238,11 +253,11 @@ fun CustomKeyboard(isNightMode: Boolean, onKeyPress: (String) -> Unit) {
     )
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .background(if (isNightMode) Color(0xFF222222) else Color(0xFFE0DCD3))
-            .padding(top = 8.dp, bottom = 24.dp, start = 4.dp, end = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+            .background(Color(0xFF151515))
+            .padding(top = 12.dp, bottom = 24.dp, start = 4.dp, end = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         rows.forEach { row ->
             Row(
@@ -259,9 +274,8 @@ fun CustomKeyboard(isNightMode: Boolean, onKeyPress: (String) -> Unit) {
                     Box(
                         modifier = Modifier
                             .weight(weight)
-                            .height(48.dp)
-                            .shadow(2.dp, RoundedCornerShape(6.dp))
-                            .clip(RoundedCornerShape(6.dp))
+                            .height(50.dp)
+                            .clip(RoundedCornerShape(8.dp))
                             .background(keyBg)
                             .clickable { onKeyPress(if (key == "ENTER") "\n" else key) },
                         contentAlignment = Alignment.Center
@@ -269,9 +283,8 @@ fun CustomKeyboard(isNightMode: Boolean, onKeyPress: (String) -> Unit) {
                         Text(
                             text = if (key == "SHIFT") "⇧" else if (key == "DEL") "⌫" else key,
                             color = textColor,
-                            fontSize = if (key.length == 1) 20.sp else 14.sp,
+                            fontSize = if (key.length == 1) 18.sp else 12.sp,
                             fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
