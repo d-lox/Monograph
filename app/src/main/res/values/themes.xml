@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Monograph" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#F4F1EA</item>
+        <item name="android:navigationBarColor">#E0DCD3</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>
