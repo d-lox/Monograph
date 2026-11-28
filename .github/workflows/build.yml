@@ -23,13 +23,15 @@ jobs:
       - name: Prepare Custom Logo
         run: |
           mkdir -p app/src/main/res/drawable
-          # Copies your S.png to the Android folder and renames it to logo.png
           cp S.png app/src/main/res/drawable/logo.png
+          echo "Logo file copied:"
+          ls -l app/src/main/res/drawable/
+
+      - name: Grant Execute Permission for Gradlew
+        run: chmod +x gradlew
 
       - name: Build Debug APK
-        run: |
-          chmod +x ./gradlew
-          ./gradlew assembleDebug
+        run: ./gradlew assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
