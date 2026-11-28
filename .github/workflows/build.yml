@@ -20,6 +20,12 @@ jobs:
       - name: Setup Gradle Cache
         uses: gradle/actions/setup-gradle@v3
 
+      - name: Prepare Custom Logo
+        run: |
+          mkdir -p app/src/main/res/drawable
+          # Copies your S.png to the Android folder and renames it to logo.png
+          cp S.png app/src/main/res/drawable/logo.png
+
       - name: Build Debug APK
         run: |
           chmod +x ./gradlew
@@ -28,5 +34,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Monograph-Native-Debug-APK
+          name: Monograph-Debug-APK
           path: app/build/outputs/apk/debug/app-debug.apk
