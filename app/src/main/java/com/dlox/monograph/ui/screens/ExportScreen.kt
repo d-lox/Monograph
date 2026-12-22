@@ -84,10 +84,15 @@ fun ExportScreen(
             return@LaunchedEffect
         }
         rendering = true
-        preview = withContext(Dispatchers.IO) {
+        val rendered = withContext(Dispatchers.IO) {
             runCatching {
-                Exporter.renderPages(context, entry, settings, pageSize, night).first()
+                Exporter.renderFirstPage(context, entry, settings, pageSize, night)
             }.getOrNull()
+        }
+        val previous = preview
+        preview = rendered
+        if (previous != null && previous !== rendered) {
+            runCatching { previous.recycle() }
         }
         rendering = false
     }

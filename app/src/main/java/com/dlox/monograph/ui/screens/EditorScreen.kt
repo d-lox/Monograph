@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -119,6 +120,12 @@ fun EditorScreen(
     var sheet by remember { mutableStateOf(EditorSheet.None) }
     val scrollState = rememberScrollState()
     val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+
+    fun openSheet(target: EditorSheet) {
+        runCatching { focusManager.clearFocus() }
+        sheet = target
+    }
 
     val textTopPad = 40.dp
     val bottomPad = 190.dp
@@ -236,7 +243,8 @@ fun EditorScreen(
         if (settings.hapticsOn) haptics.ui(settings.hapticStrength)
     }
 
-    DeskBackdrop(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize()) {
+        DeskBackdrop(Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -418,7 +426,7 @@ fun EditorScreen(
                             .size(40.dp)
                             .clip(androidx.compose.foundation.shape.CircleShape)
                             .background(if (night) Color(0xFFFFC98A).copy(alpha = 0.18f) else Color.Transparent)
-                            .clickable { sheet = EditorSheet.Lamp },
+                            .clickable { openSheet(EditorSheet.Lamp) },
                         contentAlignment = Alignment.Center
                     ) {
                         GlyphIcon(
@@ -444,11 +452,11 @@ fun EditorScreen(
                 .padding(horizontal = 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            GlassIconButton(Glyph.Paper, onClick = { sheet = EditorSheet.Style }, tint = Desk.cream, active = sheet == EditorSheet.Style)
-            GlassIconButton(Glyph.Ink, onClick = { sheet = EditorSheet.Ink }, tint = Desk.cream, active = sheet == EditorSheet.Ink)
-            GlassIconButton(if (night) Glyph.Moon else Glyph.Sun, onClick = { sheet = EditorSheet.Lamp }, tint = if (night) Desk.lamp else Desk.cream, active = sheet == EditorSheet.Lamp || night)
+            GlassIconButton(Glyph.Paper, onClick = { openSheet(EditorSheet.Style) }, tint = Desk.cream, active = sheet == EditorSheet.Style)
+            GlassIconButton(Glyph.Ink, onClick = { openSheet(EditorSheet.Ink) }, tint = Desk.cream, active = sheet == EditorSheet.Ink)
+            GlassIconButton(if (night) Glyph.Moon else Glyph.Sun, onClick = { openSheet(EditorSheet.Lamp) }, tint = if (night) Desk.lamp else Desk.cream, active = sheet == EditorSheet.Lamp || night)
             GlassIconButton(Glyph.Share, onClick = { onExport(entry) }, tint = Desk.cream)
-            GlassIconButton(Glyph.More, onClick = { sheet = EditorSheet.More }, tint = Desk.cream, active = sheet == EditorSheet.More)
+            GlassIconButton(Glyph.More, onClick = { openSheet(EditorSheet.More) }, tint = Desk.cream, active = sheet == EditorSheet.More)
         }
     }
 
@@ -497,6 +505,7 @@ fun EditorScreen(
             onDuplicate = { sheet = EditorSheet.None; onDuplicate(entry) },
             onTrash = { sheet = EditorSheet.None; store.moveToTrash(entry.id); onBack() }
         )
+    }
     }
 }
 

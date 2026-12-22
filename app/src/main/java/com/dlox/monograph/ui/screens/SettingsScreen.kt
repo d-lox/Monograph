@@ -86,6 +86,7 @@ fun SettingsScreen(
                     Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
+                        .navigationBarsPadding()
                         .padding(horizontal = 24.dp)
                         .padding(top = 30.dp, bottom = 40.dp)
                 ) {

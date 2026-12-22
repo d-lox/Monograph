@@ -64,6 +64,39 @@ object Exporter {
         pageSize: PageSize,
         night: Boolean = entry.night || settings.nightMode,
     ): List<Bitmap> {
+        val pages = ArrayList<Bitmap>()
+        forEachPage(context, entry, settings, pageSize, night, Int.MAX_VALUE) { pages.add(it) }
+        return pages
+    }
+
+    /** Renders only the first sheet — cheap enough for live previews. */
+    fun renderFirstPage(
+        context: Context,
+        entry: Entry,
+        settings: AppSettings,
+        pageSize: PageSize,
+        night: Boolean = entry.night || settings.nightMode,
+    ): Bitmap? {
+        var first: Bitmap? = null
+        forEachPage(context, entry, settings, pageSize, night, 1) { bmp ->
+            if (first == null) first = bmp else bmp.recycle()
+        }
+        return first
+    }
+
+    /**
+     * Streams pages one at a time through [onPage] so a journal of any length can be
+     * exported without holding every sheet bitmap in memory at once.
+     */
+    private fun forEachPage(
+        context: Context,
+        entry: Entry,
+        settings: AppSettings,
+        pageSize: PageSize,
+        night: Boolean,
+        maxPages: Int,
+        onPage: (Bitmap) -> Unit,
+    ) {
         val palette = paletteFor(settings.paperTone, night)
         val bodyFont = ResourcesCompat.getFont(context, R.font.courier_prime)
         val boldFont = ResourcesCompat.getFont(context, R.font.courier_prime_bold)
@@ -75,7 +108,6 @@ object Exporter {
         val bodySize = pageW * 0.0275f
         val lineFactor = 1.52f
 
-        val pages = ArrayList<Bitmap>()
         val text = entry.text.replace("\r\n", "\n").replace('\r', '\n')
         var cursor = 0
         var pageIndex = 0
@@ -192,11 +224,9 @@ object Exporter {
             }
             canvas.drawText("monograph", pageW / 2f, pageH * 0.905f, markPaint)
 
-            pages.add(bitmap)
+            onPage(bitmap)
             pageIndex++
-        } while (cursor < text.length && pageIndex < 400)
-
-        return pages
+        } while (cursor < text.length && pageIndex < maxPages)
     }
 
     private fun buildLayout(
@@ -301,35 +331,61 @@ object Exporter {
     // ------------------------------------------------------------- builders
 
     fun entryPdf(context: Context, entry: Entry, settings: AppSettings, pageSize: PageSize, night: Boolean): File {
-        val pages = renderPages(context, entry, settings, pageSize, night)
         val file = File(exportsDir(context), "Monograph-${safeName(entry)}-${Dates.fileStamp(entry.createdAt)}.pdf")
-        writePdf(pages, file)
-        pages.forEach { it.recycle() }
+        val doc = PdfDocument()
+        var pageNumber = 0
+        forEachPage(context, entry, settings, pageSize, night, Int.MAX_VALUE) { bmp ->
+            appendPage(doc, bmp, ++pageNumber)
+            bmp.recycle()
+        }
+        writeDoc(doc, file)
         return file
     }
 
     fun entryImages(context: Context, entry: Entry, settings: AppSettings, pageSize: PageSize, night: Boolean): List<File> {
-        val pages = renderPages(context, entry, settings, pageSize, night)
         val out = ArrayList<File>()
+        val dir = exportsDir(context)
         val base = "Monograph-${safeName(entry)}-${Dates.fileStamp(entry.createdAt)}"
-        pages.forEachIndexed { i, bmp ->
-            val file = File(exportsDir(context), if (pages.size == 1) "$base.png" else "$base-p${i + 1}.png")
+        forEachPage(context, entry, settings, pageSize, night, Int.MAX_VALUE) { bmp ->
+            val file = File(dir, "$base-p${out.size + 1}.png")
             FileOutputStream(file).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
             bmp.recycle()
             out.add(file)
+        }
+        if (out.size == 1) {
+            val single = File(dir, "$base.png")
+            if (out[0].renameTo(single)) out[0] = single
         }
         return out
     }
 
     fun archivePdf(context: Context, entries: List<Entry>, settings: AppSettings, pageSize: PageSize, night: Boolean): File {
-        val all = ArrayList<Bitmap>()
-        // cover
-        all.add(renderCover(context, entries, settings, pageSize, night))
-        entries.forEach { e -> all.addAll(renderPages(context, e, settings, pageSize, night)) }
         val file = File(exportsDir(context), "Monograph-Archive-${Dates.fileStamp(System.currentTimeMillis())}.pdf")
-        writePdf(all, file)
-        all.forEach { it.recycle() }
+        val doc = PdfDocument()
+        var pageNumber = 0
+        val cover = renderCover(context, entries, settings, pageSize, night)
+        appendPage(doc, cover, ++pageNumber)
+        cover.recycle()
+        entries.forEach { e ->
+            forEachPage(context, e, settings, pageSize, night, Int.MAX_VALUE) { bmp ->
+                appendPage(doc, bmp, ++pageNumber)
+                bmp.recycle()
+            }
+        }
+        writeDoc(doc, file)
         return file
+    }
+
+    private fun appendPage(doc: PdfDocument, bmp: Bitmap, pageNumber: Int) {
+        val info = PdfDocument.PageInfo.Builder(bmp.width, bmp.height, pageNumber).create()
+        val page = doc.startPage(info)
+        page.canvas.drawBitmap(bmp, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+        doc.finishPage(page)
+    }
+
+    private fun writeDoc(doc: PdfDocument, file: File) {
+        FileOutputStream(file).use { doc.writeTo(it) }
+        doc.close()
     }
 
     private fun renderCover(context: Context, entries: List<Entry>, settings: AppSettings, pageSize: PageSize, night: Boolean): Bitmap {
@@ -368,18 +424,6 @@ object Exporter {
         }
         canvas.drawText("PRINTED WITH MONOGRAPH", w / 2f, h * 0.9f, footPaint)
         return bmp
-    }
-
-    private fun writePdf(pages: List<Bitmap>, file: File) {
-        val doc = PdfDocument()
-        pages.forEachIndexed { i, bmp ->
-            val info = PdfDocument.PageInfo.Builder(bmp.width, bmp.height, i + 1).create()
-            val page = doc.startPage(info)
-            page.canvas.drawBitmap(bmp, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
-            doc.finishPage(page)
-        }
-        FileOutputStream(file).use { doc.writeTo(it) }
-        doc.close()
     }
 
     // -------------------------------------------------------------- sharing
