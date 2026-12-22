@@ -1,6 +1,8 @@
 package com.dlox.monograph.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -330,8 +332,10 @@ fun MonoSheet(
 ) {
     val palette = remember { paletteFor("cream", false) }
     if (!visible) return
+    val transition = remember { MutableTransitionState(false) }
+    transition.targetState = true
     Box(Modifier.fillMaxSize()) {
-        AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(visibleState = transition, enter = fadeIn(tween(220)), exit = fadeOut(tween(180))) {
             Box(
                 Modifier
                     .fillMaxSize()
@@ -343,13 +347,19 @@ fun MonoSheet(
             )
         }
         AnimatedVisibility(
-            visible = visible,
-            enter = slideInVertically { it } + fadeIn(),
-            exit = slideOutVertically { it } + fadeOut(),
+            visibleState = transition,
+            enter = slideInVertically(tween(300)) { it } + fadeIn(tween(220)),
+            exit = slideOutVertically(tween(220)) { it } + fadeOut(tween(180)),
             modifier = Modifier.align(Alignment.BottomCenter)
         ) {
             PaperSheet(
-                modifier = Modifier.fillMaxWidth().fillMaxHeight(0.86f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.86f)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { },
                 palette = palette,
                 curved = false,
                 seed = 503,

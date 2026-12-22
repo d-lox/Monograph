@@ -1,7 +1,7 @@
 package com.dlox.monograph.ui.screens
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -122,9 +122,19 @@ fun EditorScreen(
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
 
+    var sheetWasOpen by remember { mutableStateOf(false) }
     fun openSheet(target: EditorSheet) {
         runCatching { focusManager.clearFocus() }
+        sheetWasOpen = true
         sheet = target
+    }
+
+    LaunchedEffect(sheet) {
+        if (sheet == EditorSheet.None && sheetWasOpen) {
+            sheetWasOpen = false
+            delay(170)
+            runCatching { focusRequester.requestFocus() }
+        }
     }
 
     val textTopPad = 40.dp
@@ -205,20 +215,45 @@ fun EditorScreen(
         layout?.let { runCatching { it.getCursorRect(cursorOffset) }.getOrNull() }
     }
     val cursorBottomContent = if (cursorRect != null) textTopPx + cursorRect.bottom else -1f
-    val animatedCursorBottom by animateFloatAsState(
-        targetValue = if (cursorBottomContent >= 0f) cursorBottomContent else textTopPx,
-        animationSpec = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow),
-        label = "cursorBottom"
-    )
     val targetCapsuleX = if (cursorRect != null && containerWidthPx > 0f) {
         (marginPx + cursorRect.left + cursorNudgePx)
             .coerceIn(capsuleHalfPx + capsuleEdgePx, containerWidthPx - capsuleHalfPx - capsuleEdgePx)
     } else null
-    val animatedCapsuleX by animateFloatAsState(
-        targetValue = targetCapsuleX ?: (containerWidthPx * 0.5f),
-        animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMediumLow),
-        label = "capsuleX"
-    )
+
+    // Animatable keeps its last position when a layout frame is briefly missing,
+    // so fast typing never makes the rail flicker back to the top.
+    val cursorBottomAnim = remember(entry.id) { Animatable(textTopPx) }
+    var cursorAnimInit by remember(entry.id) { mutableStateOf(false) }
+    LaunchedEffect(cursorBottomContent, entry.id) {
+        if (cursorBottomContent >= 0f) {
+            if (!cursorAnimInit) {
+                cursorBottomAnim.snapTo(cursorBottomContent)
+                cursorAnimInit = true
+            } else {
+                cursorBottomAnim.animateTo(
+                    cursorBottomContent,
+                    spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)
+                )
+            }
+        }
+    }
+    val animatedCursorBottom = cursorBottomAnim.value
+
+    val capsuleXAnim = remember(entry.id) { Animatable(0f) }
+    var capsuleAnimInit by remember(entry.id) { mutableStateOf(false) }
+    LaunchedEffect(targetCapsuleX, entry.id) {
+        val target = targetCapsuleX ?: return@LaunchedEffect
+        if (!capsuleAnimInit) {
+            capsuleXAnim.snapTo(target)
+            capsuleAnimInit = true
+        } else {
+            capsuleXAnim.animateTo(
+                target,
+                spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMediumLow)
+            )
+        }
+    }
+    val animatedCapsuleX = capsuleXAnim.value
 
     val railLocalY = animatedCursorBottom + railGapPx - scrollState.value
     val railScreenY = paperTopPx + railLocalY
