@@ -299,8 +299,8 @@ fun EditorScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .focusRequester(focusRequester)
-                                    .onFocusChanged { isFocused = it.isFocused }
-                                    .onTextLayout { layout = it },
+                                    .onFocusChanged { isFocused = it.isFocused },
+                                onTextLayout = { layout = it },
                                 textStyle = TextStyle(
                                     color = ink,
                                     fontFamily = Mono.Body,
