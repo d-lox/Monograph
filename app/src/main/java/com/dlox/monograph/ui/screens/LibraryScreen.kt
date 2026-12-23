@@ -235,12 +235,13 @@ fun LibraryScreen(
                     }
                     if (filtered.isEmpty()) {
                         item(key = "empty-filter") {
+                            val day = selectedDate
                             FilterEmptyRow(
                                 message = when {
-                                    selectedDate != null && query.isNotBlank() ->
-                                        "No page on ${Dates.dayTitle(selectedDate)} mentions “$query”."
-                                    selectedDate != null ->
-                                        "No pages on ${Dates.dayTitle(selectedDate)} yet."
+                                    day != null && query.isNotBlank() ->
+                                        "No page on ${Dates.dayTitle(day)} mentions “$query”."
+                                    day != null ->
+                                        "No pages on ${Dates.dayTitle(day)} yet."
                                     else -> "No page mentions “$query”."
                                 },
                                 action = if (selectedDate != null) "Clear filter" else "Clear search",

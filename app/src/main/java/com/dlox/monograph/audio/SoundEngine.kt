@@ -342,10 +342,10 @@ class SoundEngine(context: Context) {
         val gain = if (maxAbs > 1e-6f) peak / maxAbs else 1f
         // tanh gives the transient a warm, slightly compressed edge instead of digital clipping.
         val drive = 1.35f
-        val norm = tanh(drive)
+        val norm = Math.tanh(drive.toDouble()).toFloat()
         val out = ShortArray(buf.size)
         for (i in buf.indices) {
-            val shaped = tanh(buf[i] * gain * drive) / norm
+            val shaped = (Math.tanh((buf[i] * gain * drive).toDouble()).toFloat()) / norm
             out[i] = (shaped.coerceIn(-1f, 1f) * 32000f).toInt().toShort()
         }
         val fadeIn = (SAMPLE_RATE * fadeInMs / 1000f).toInt().coerceAtLeast(1)
