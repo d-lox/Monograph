@@ -314,6 +314,14 @@ fun EditorScreen(
                     .fillMaxWidth()
                     .weight(1f)
                     .onSizeChanged { containerWidthPx = it.width.toFloat() }
+                    // As the page scrolls up, the whole sheet tilts back into the machine:
+                    // its top edge recedes, narrows and softens with real perspective. Keeping the
+                    // transform on this container means text, rail, capsule and caret move as one.
+                    .graphicsLayer {
+                        rotationX = -15f * scrollTilt
+                        transformOrigin = TransformOrigin(0.5f, 1f)
+                        cameraDistance = viewportPx.coerceAtLeast(1f) * 2.2f
+                    }
             ) {
                 PaperSheet(
                     modifier = Modifier
@@ -337,13 +345,6 @@ fun EditorScreen(
                     Column(
                         Modifier
                             .fillMaxSize()
-                            // As the page scrolls up, tilt the sheet back into the machine:
-                            // the top recedes, narrows and softens with real perspective.
-                            .graphicsLayer {
-                                rotationX = -17f * scrollTilt
-                                transformOrigin = TransformOrigin(0.5f, 1f)
-                                cameraDistance = viewportPx.coerceAtLeast(1f) * 2.2f
-                            }
                             .verticalScroll(scrollState)
                             .padding(top = textTopPad, bottom = bottomPad)
                     ) {
