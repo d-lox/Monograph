@@ -49,6 +49,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -119,6 +122,8 @@ fun EditorScreen(
     var containerWidthPx by remember { mutableFloatStateOf(0f) }
     var sheet by remember { mutableStateOf(EditorSheet.None) }
     val scrollState = rememberScrollState()
+    // 0 at the top of a page, 1 once the sheet has scrolled a line's worth upward.
+    val scrollTilt = (scrollState.value / with(density) { 190.dp.toPx() }).coerceIn(0f, 1f)
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
 
@@ -318,7 +323,7 @@ fun EditorScreen(
                     palette = palette,
                     curved = settings.curvedPaper,
                     seed = entry.id.hashCode() and 0x7fffffff,
-                    lampIntensity = if (night) 0.15f else settings.lampIntensity
+                    lampIntensity = if (night) 0f else settings.lampIntensity
                 ) {
                     // tapping bare paper brings the keyboard back
                     Box(
@@ -332,6 +337,13 @@ fun EditorScreen(
                     Column(
                         Modifier
                             .fillMaxSize()
+                            // As the page scrolls up, tilt the sheet back into the machine:
+                            // the top recedes, narrows and softens with real perspective.
+                            .graphicsLayer {
+                                rotationX = 17f * scrollTilt
+                                transformOrigin = TransformOrigin(0.5f, 1f)
+                                cameraDistance = viewportPx.coerceAtLeast(1f) * 2.2f
+                            }
                             .verticalScroll(scrollState)
                             .padding(top = textTopPad, bottom = bottomPad)
                     ) {
@@ -384,19 +396,38 @@ fun EditorScreen(
                     // night lamp beam spilling upward from the capsule
                     if (night && cursorRect != null) {
                         val beamX = animatedCapsuleX
-                        val beamY = capsuleLocalY
-                        if (beamY > -200f && beamY < viewportPx + 200f) {
+                        val capsuleTopLocal = capsuleLocalY - with(density) { 17.5.dp.toPx() }
+                        if (beamX > 0f && capsuleTopLocal > 0f) {
                             NightBeam(
                                 modifier = Modifier.fillMaxSize(),
                                 apexX = beamX,
-                                apexY = beamY - 6.dp.value * density.density,
-                                height = viewportPx,
+                                apexY = capsuleTopLocal,
                                 intensity = settings.lampIntensity,
                                 beam = settings.lampBeam,
                                 reach = settings.lampReach,
                                 warmth = settings.lampWarmth
                             )
                         }
+                    }
+
+                    // the mouth of the machine: paper darkens as it rolls up and away
+                    if (scrollTilt > 0.001f) {
+                        val foldShade = if (palette.dark) Color.Black else palette.edge
+                        Box(
+                            Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth()
+                                .height(150.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            foldShade.copy(alpha = 0.44f * scrollTilt),
+                                            foldShade.copy(alpha = 0.18f * scrollTilt),
+                                            Color.Transparent
+                                        )
+                                    )
+                                )
+                        )
                     }
                 }
 
@@ -531,7 +562,7 @@ fun EditorScreen(
         visible = sheet == EditorSheet.More,
         onDismiss = { sheet = EditorSheet.None },
         title = "This page",
-        subtitle = "Filed ${com.dlox.monograph.data.Dates.stamp(entry.createdAt)}"
+        subtitle = "Last edited ${com.dlox.monograph.data.Dates.stamp(entry.updatedAt)}"
     ) {
         MoreSheetContent(
             entry = entry,
@@ -549,62 +580,87 @@ private fun NightBeam(
     modifier: Modifier,
     apexX: Float,
     apexY: Float,
-    height: Float,
     intensity: Float,
     beam: Float,
     reach: Float,
     warmth: Float,
 ) {
     Canvas(modifier) {
-        if (apexX <= 0f) return@Canvas
+        if (apexX <= 0f || apexY <= 0f) return@Canvas
+        val inten = intensity.coerceIn(0f, 1f)
+        if (inten <= 0.001f) return@Canvas
         val warm = lerpWarm(warmth)
-        val length = height * (0.55f + 0.75f * reach)
-        val halfAngle = Math.toRadians((14f + 42f * beam).toDouble())
-        val halfSpread = (tan(halfAngle) * length).toFloat()
-        val path = Path().apply {
-            moveTo(apexX, apexY)
-            lineTo(apexX - halfSpread, apexY - length)
-            lineTo(apexX + halfSpread, apexY - length)
-            close()
-        }
-        // soft ambient halo
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    warm.copy(alpha = 0.20f * intensity),
-                    warm.copy(alpha = 0.06f * intensity),
-                    Color.Transparent
+
+        // The lamp sits in the capsule and throws a forward cone up the page. Reach sets how far
+        // that cone carries; it always dies to zero before the top edge, like a real bulb.
+        val distToTop = apexY.coerceAtLeast(1f)
+        val length = (distToTop * (0.34f + 0.66f * reach.coerceIn(0f, 1f))).coerceAtMost(distToTop)
+        val halfAngle = Math.toRadians((8f + 32f * beam.coerceIn(0f, 1f)).toDouble())
+        val spread = (tan(halfAngle) * length).toFloat()
+
+        clipRect(left = 0f, top = 0f, right = size.width, bottom = apexY) {
+            // A small near-field bloom that stays strictly on the upper side of the capsule.
+            val haloR = (58.dp.toPx() * (0.65f + 0.55f * inten)).coerceAtMost(distToTop * 0.85f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        warm.copy(alpha = 0.20f * inten),
+                        warm.copy(alpha = 0.06f * inten),
+                        Color.Transparent
+                    ),
+                    center = Offset(apexX, apexY),
+                    radius = haloR
                 ),
-                center = Offset(apexX, apexY),
-                radius = length * 0.55f
-            ),
-            radius = length * 0.55f,
-            center = Offset(apexX, apexY)
-        )
-        // cone of lamplight
-        drawPath(
-            path = path,
-            brush = Brush.radialGradient(
-                colorStops = arrayOf(
-                    0.0f to warm.copy(alpha = 0.62f * intensity),
-                    0.30f to warm.copy(alpha = 0.36f * intensity),
-                    0.70f to warm.copy(alpha = 0.14f * intensity),
-                    1.0f to Color.Transparent
-                ),
-                center = Offset(apexX, apexY),
-                radius = length
+                radius = haloR,
+                center = Offset(apexX, apexY)
             )
-        )
-        // inner hot core near the capsule
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(warm.copy(alpha = 0.42f * intensity), Color.Transparent),
-                center = Offset(apexX, apexY),
-                radius = 120.dp.toPx()
-            ),
-            radius = 120.dp.toPx(),
-            center = Offset(apexX, apexY)
-        )
+
+            // The cone is built from many nested, very faint triangles. Their edges fade into
+            // each other, giving a soft beam instead of a hard geometric wedge.
+            val layers = 12
+            for (i in 0 until layers) {
+                val k = i.toFloat() / (layers - 1)        // 0 = widest shell, 1 = narrowest core
+                val halfWidth = spread * (1.28f - 0.78f * k)
+                val path = Path().apply {
+                    moveTo(apexX, apexY)
+                    lineTo(apexX - halfWidth, apexY - length)
+                    lineTo(apexX + halfWidth, apexY - length)
+                    close()
+                }
+                val a = (0.042f + 0.105f * k * k) * inten
+                drawPath(
+                    path = path,
+                    brush = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0.00f to warm.copy(alpha = a),
+                            0.12f to warm.copy(alpha = a * 0.74f),
+                            0.30f to warm.copy(alpha = a * 0.44f),
+                            0.55f to warm.copy(alpha = a * 0.20f),
+                            0.78f to warm.copy(alpha = a * 0.06f),
+                            1.00f to Color.Transparent
+                        ),
+                        center = Offset(apexX, apexY),
+                        radius = length
+                    )
+                )
+            }
+
+            // Hot filament core right at the lens.
+            val coreR = 64.dp.toPx().coerceAtMost(length * 0.7f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFFFF0D2).copy(alpha = 0.34f * inten),
+                        warm.copy(alpha = 0.14f * inten),
+                        Color.Transparent
+                    ),
+                    center = Offset(apexX, apexY),
+                    radius = coreR
+                ),
+                radius = coreR,
+                center = Offset(apexX, apexY)
+            )
+        }
     }
 }
 

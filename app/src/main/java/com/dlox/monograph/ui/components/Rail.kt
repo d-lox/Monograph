@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.dp
 import com.dlox.monograph.ui.theme.PaperPalette
 
@@ -147,18 +148,26 @@ fun DrawScope.drawCapsule(
     val top = centerY - ch / 2f
     val corner = CornerRadius(ch / 2f)
 
-    // night: warm bloom spilling onto the sheet
+    // night: the capsule is a lamp. Its light leaves through the top lens only —
+    // nothing spills out of the underside or below the capsule onto the sheet.
     if (night) {
-        val glowR = 95.dp.toPx() * scale
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFFFB56B).copy(alpha = 0.55f), Color(0xFFFF9A4A).copy(alpha = 0.16f), Color.Transparent),
-                center = Offset(centerX, centerY + 6.dp.toPx()),
-                radius = glowR
-            ),
-            radius = glowR,
-            center = Offset(centerX, centerY + 6.dp.toPx())
-        )
+        val lensY = top + ch * 0.02f
+        val lensR = 26.dp.toPx() * scale
+        clipRect(top = 0f, bottom = centerY - ch * 0.18f) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFFFE2B8).copy(alpha = 0.42f),
+                        Color(0xFFFFB56B).copy(alpha = 0.14f),
+                        Color.Transparent
+                    ),
+                    center = Offset(centerX, lensY),
+                    radius = lensR
+                ),
+                radius = lensR,
+                center = Offset(centerX, lensY)
+            )
+        }
     }
 
     // contact shadow

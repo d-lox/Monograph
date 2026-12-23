@@ -66,7 +66,7 @@ import com.dlox.monograph.ui.theme.paletteFor
 
 enum class Glyph {
     Back, Plus, Search, Settings, Share, Trash, Close, Check, Sun, Paper, Ink, Sound,
-    Restore, Pin, Book, More, Feather, Moon, Download, Edit, Info, ChevronRight
+    Restore, Pin, Book, More, Feather, Moon, Download, Edit, Info, ChevronRight, ChevronLeft
 }
 
 @Composable
@@ -192,6 +192,7 @@ fun DrawScope.drawGlyph(glyph: Glyph, tint: Color, s: Float, stroke: Float = 1.7
             circle(12f, 12f, 8.5f); line(12f, 11f, 12f, 16.5f); drawCircle(tint, 1.2f * s, Offset(12f * s, 8f * s))
         }
         Glyph.ChevronRight -> { poly(9f, 5f, 16f, 12f, 9f, 19f) }
+        Glyph.ChevronLeft -> { poly(15f, 5f, 8f, 12f, 15f, 19f) }
     }
 }
 

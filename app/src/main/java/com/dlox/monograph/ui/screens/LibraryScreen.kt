@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,6 +52,7 @@ import com.dlox.monograph.ui.components.DeskBackdrop
 import com.dlox.monograph.ui.components.GlassIconButton
 import com.dlox.monograph.ui.components.Glyph
 import com.dlox.monograph.ui.components.GlyphIcon
+import com.dlox.monograph.ui.components.JournalCalendar
 import com.dlox.monograph.ui.components.MonoSheet
 import com.dlox.monograph.ui.components.PaperLabel
 import com.dlox.monograph.ui.components.PaperTexture
@@ -58,6 +60,9 @@ import com.dlox.monograph.ui.theme.Desk
 import com.dlox.monograph.ui.theme.Mono
 import com.dlox.monograph.ui.theme.paletteFor
 import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -75,27 +80,35 @@ fun LibraryScreen(
     var query by remember { mutableStateOf("") }
     var menuEntry by remember { mutableStateOf<Entry?>(null) }
     val grouping = settings.grouping
+    val today = remember { LocalDate.now() }
+    var calMonth by remember { mutableStateOf(YearMonth.from(today)) }
+    var selectedDate by remember { mutableStateOf<LocalDate?>(null) }
 
-    val filtered = remember(entries, query) {
+    val searched = remember(entries, query) {
         if (query.isBlank()) entries
         else entries.filter {
             it.text.contains(query, ignoreCase = true) || it.title.contains(query, ignoreCase = true)
         }
     }
+    val filtered = remember(searched, selectedDate) {
+        if (selectedDate == null) searched
+        else searched.filter { Dates.dateOf(it.updatedAt) == selectedDate }
+    }
+    val markedDays = remember(entries) { entries.map { Dates.dateOf(it.updatedAt) }.toSet() }
     val pinned = remember(filtered) { filtered.filter { it.pinned } }
     val grouped = remember(filtered, grouping) {
         filtered.filter { !it.pinned }
-            .groupBy { Dates.groupKey(it.createdAt, grouping) }
+            .groupBy { Dates.groupKey(it.updatedAt, grouping) }
             .entries
-            .sortedByDescending { group -> group.value.maxOf { it.createdAt } }
+            .sortedByDescending { group -> group.value.maxOf { it.updatedAt } }
             .map { (key, list) ->
-                Triple(key, Dates.groupLabel(list.maxOf { it.createdAt }, grouping), list.sortedByDescending { it.createdAt })
+                Triple(key, Dates.groupLabel(list.maxOf { it.updatedAt }, grouping), list.sortedByDescending { it.updatedAt })
             }
     }
 
     val totalWords = remember(entries) { entries.sumOf { it.wordCount } }
     val streak = remember(entries) { streakOf(entries) }
-    val todayLabel = remember { LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEEE, MMMM d", java.util.Locale.getDefault())) }
+    val todayLabel = remember(today) { today.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.getDefault())) }
 
     DeskBackdrop(Modifier.fillMaxSize()) {
         Column(
@@ -198,44 +211,75 @@ fun LibraryScreen(
                     onAction = onNew,
                     modifier = Modifier.weight(1f)
                 )
-            } else if (filtered.isEmpty()) {
-                EmptyBox(
-                    title = "Nothing in the box.",
-                    body = "No page mentions “$query”.",
-                    action = "Clear search",
-                    onAction = { query = "" },
-                    modifier = Modifier.weight(1f)
-                )
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 120.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    if (pinned.isNotEmpty()) {
-                        item(key = "pinned-header") {
-                            SectionHeader("Pinned", pinned.size)
-                        }
-                        items(pinned, key = { "pin-${it.id}" }) { entry ->
-                            EntryCard(
-                                entry = entry,
-                                paletteTone = settings.paperTone,
-                                onClick = { onOpen(entry) },
-                                onLongClick = { menuEntry = entry }
-                            )
-                        }
+                    // Calendar: pages are filed by the day they were last written.
+                    item(key = "calendar") {
+                        JournalCalendar(
+                            month = calMonth,
+                            selectedDate = selectedDate,
+                            markedDays = markedDays,
+                            today = today,
+                            onMonthChange = { calMonth = it },
+                            onSelectDate = { d -> selectedDate = if (selectedDate == d) null else d },
+                            onJumpToday = {
+                                calMonth = YearMonth.from(today)
+                                selectedDate = if (selectedDate == today) null else today
+                            },
+                            onClearSelection = { selectedDate = null }
+                        )
                     }
-                    grouped.forEach { (key, label, list) ->
-                        item(key = "header-$key") {
-                            SectionHeader(label, list.size)
-                        }
-                        items(list, key = { it.id }) { entry ->
-                            EntryCard(
-                                entry = entry,
-                                paletteTone = settings.paperTone,
-                                onClick = { onOpen(entry) },
-                                onLongClick = { menuEntry = entry }
+                    if (filtered.isEmpty()) {
+                        item(key = "empty-filter") {
+                            FilterEmptyRow(
+                                message = when {
+                                    selectedDate != null && query.isNotBlank() ->
+                                        "No page on ${Dates.dayTitle(selectedDate)} mentions “$query”."
+                                    selectedDate != null ->
+                                        "No pages on ${Dates.dayTitle(selectedDate)} yet."
+                                    else -> "No page mentions “$query”."
+                                },
+                                action = if (selectedDate != null) "Clear filter" else "Clear search",
+                                onAction = {
+                                    if (selectedDate != null) {
+                                        selectedDate = null
+                                        query = ""
+                                    } else {
+                                        query = ""
+                                    }
+                                }
                             )
+                        }
+                    } else {
+                        if (pinned.isNotEmpty()) {
+                            item(key = "pinned-header") {
+                                SectionHeader("Pinned", pinned.size)
+                            }
+                            items(pinned, key = { "pin-${it.id}" }) { entry ->
+                                EntryCard(
+                                    entry = entry,
+                                    paletteTone = settings.paperTone,
+                                    onClick = { onOpen(entry) },
+                                    onLongClick = { menuEntry = entry }
+                                )
+                            }
+                        }
+                        grouped.forEach { (key, label, list) ->
+                            item(key = "header-$key") {
+                                SectionHeader(label, list.size)
+                            }
+                            items(list, key = { it.id }) { entry ->
+                                EntryCard(
+                                    entry = entry,
+                                    paletteTone = settings.paperTone,
+                                    onClick = { onOpen(entry) },
+                                    onLongClick = { menuEntry = entry }
+                                )
+                            }
                         }
                     }
                 }
@@ -266,7 +310,7 @@ fun LibraryScreen(
         visible = selected != null,
         onDismiss = { menuEntry = null },
         title = selected?.title ?: "",
-        subtitle = selected?.let { "Filed ${Dates.stamp(it.createdAt)}" }
+        subtitle = selected?.let { "Last edited ${Dates.stamp(it.updatedAt)}" }
     ) {
         if (selected != null) {
             MoreSheetContent(
@@ -412,11 +456,12 @@ private fun EntryCard(
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = Dates.shortStamp(entry.createdAt),
+                    text = "Edited ${Dates.shortStamp(entry.updatedAt)}",
                     color = palette.ink.copy(alpha = 0.5f),
                     fontFamily = Mono.Body,
                     fontSize = 11.sp,
-                    letterSpacing = 0.5.sp
+                    letterSpacing = 0.5.sp,
+                    maxLines = 1
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
@@ -427,6 +472,37 @@ private fun EntryCard(
                     letterSpacing = 0.5.sp
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun FilterEmptyRow(
+    message: String,
+    action: String,
+    onAction: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 34.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = message,
+            color = Desk.dim,
+            fontFamily = Mono.Body,
+            fontSize = 13.sp,
+            lineHeight = 20.sp,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(14.dp))
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(20.dp))
+                .border(1.dp, Desk.cream.copy(alpha = 0.4f), RoundedCornerShape(20.dp))
+                .clickable { onAction() }
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        ) {
+            Text(action, color = Desk.cream, fontFamily = Mono.Body, fontSize = 12.sp)
         }
     }
 }
@@ -475,7 +551,7 @@ private fun EmptyBox(
 
 private fun streakOf(entries: List<Entry>): Int {
     if (entries.isEmpty()) return 0
-    val days = entries.map { Dates.dateOf(it.createdAt) }.toSet()
+    val days = entries.map { Dates.dateOf(it.updatedAt) }.toSet()
     var cursor = LocalDate.now()
     if (cursor !in days) {
         cursor = cursor.minusDays(1)

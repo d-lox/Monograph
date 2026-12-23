@@ -104,7 +104,8 @@ class MonographStore(context: Context) {
 
     fun togglePin(id: String) {
         val current = _entries.value.firstOrNull { it.id == id } ?: return
-        mutate(current.copy(pinned = !current.pinned, updatedAt = System.currentTimeMillis()))
+        // Pinning is filing, not writing: the last-edited time must stay untouched.
+        mutate(current.copy(pinned = !current.pinned))
     }
 
     private fun mutate(updated: Entry) {
@@ -125,7 +126,7 @@ class MonographStore(context: Context) {
 
     fun restore(id: String) {
         val current = _trash.value.firstOrNull { it.id == id } ?: return
-        val restored = current.copy(deletedAt = null, updatedAt = System.currentTimeMillis())
+        val restored = current.copy(deletedAt = null)
         _trash.value = _trash.value.filter { it.id != id }
         _entries.value = (listOf(restored) + _entries.value).sortedWith(
             compareByDescending<Entry> { it.pinned }.thenByDescending { it.updatedAt }

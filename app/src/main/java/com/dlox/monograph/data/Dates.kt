@@ -65,16 +65,23 @@ object Dates {
         Instant.ofEpochMilli(ts).atZone(zone)
             .format(DateTimeFormatter.ofPattern("MMM d, yyyy · h:mm a", Locale.getDefault()))
 
+    /** "Today · 7:42 PM", "Yesterday · 9:05 AM", "Dec 21 · 6:30 PM" — always with the time. */
     fun shortStamp(ts: Long): String {
         val d = dateOf(ts)
         val today = LocalDate.now()
-        return when (d) {
-            today -> "Today · " + Instant.ofEpochMilli(ts).atZone(zone)
-                .format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()))
-            today.minusDays(1) -> "Yesterday"
-            else -> d.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()))
+        val time = Instant.ofEpochMilli(ts).atZone(zone)
+            .format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()))
+        return when {
+            d == today -> "Today · $time"
+            d == today.minusDays(1) -> "Yesterday · $time"
+            d.year == today.year -> d.format(DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())) + " · $time"
+            else -> d.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault())) + " · $time"
         }
     }
+
+    /** "Wednesday, December 23" for the selected day in the box calendar. */
+    fun dayTitle(d: LocalDate): String =
+        d.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.getDefault()))
 
     fun fileStamp(ts: Long): String =
         LocalDateTime.ofInstant(Instant.ofEpochMilli(ts), zone)
