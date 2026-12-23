@@ -304,9 +304,9 @@ class SoundEngine(context: Context) {
         for (i in thunkStart until n) {
             val tt = i.toFloat() / SAMPLE_RATE - thunkAt
             val f = 108f * (1f - 0.22f * (tt / 0.09f).coerceAtMost(1f))
-            buf[i] += sin(2f * PI.toFloat() * f * tt) * exp(-tt / 0.035f) * 0.78f
+            buf[i] += sin(2f * PI.toFloat() * f * tt) * exp(-tt / 0.035f) * 0.66f
             val noise = rnd.nextFloat() * 2f - 1f
-            buf[i] += noise * exp(-tt / 0.003f) * 0.32f
+            buf[i] += noise * exp(-tt / 0.003f) * 0.30f
         }
 
         // 3. The margin bell, a small steel bell with inharmonic partials.
@@ -322,7 +322,7 @@ class SoundEngine(context: Context) {
                 b += sin(2f * PI.toFloat() * partials[k] * tt) * gains[k] * exp(-tt / taus[k])
             }
             if (tt < 0.004f) b += (rnd.nextFloat() * 2f - 1f) * (1f - tt / 0.004f) * 0.22f
-            buf[i] += b * 0.42f
+            buf[i] += b * 0.62f
         }
         return finish(buf, peak = 0.92f, fadeOutMs = 45f)
     }

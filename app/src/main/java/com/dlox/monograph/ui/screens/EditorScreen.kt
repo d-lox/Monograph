@@ -340,7 +340,7 @@ fun EditorScreen(
                             // As the page scrolls up, tilt the sheet back into the machine:
                             // the top recedes, narrows and softens with real perspective.
                             .graphicsLayer {
-                                rotationX = 17f * scrollTilt
+                                rotationX = -17f * scrollTilt
                                 transformOrigin = TransformOrigin(0.5f, 1f)
                                 cameraDistance = viewportPx.coerceAtLeast(1f) * 2.2f
                             }

@@ -178,7 +178,7 @@ fun LampSheetContent(
     }
     Spacer(Modifier.height(6.dp))
     Text(
-        text = "At night the sheet goes dark and the capsule becomes a desk lamp. Long-press the capsule on the rail to switch quickly while writing.",
+        text = "At night the sheet goes dark and the capsule becomes a desk lamp. Its light only falls forward, up the page where you are typing, and fades with distance. Long-press the capsule on the rail to switch quickly while writing.",
         color = ink.copy(alpha = 0.6f),
         fontFamily = Mono.Body,
         fontSize = 12.sp,
